@@ -311,10 +311,12 @@ final class Tg: ObservableObject {
     }
 
     private func sendParameters(_ c: TdClient) async {
-        lock.lock()
-        if paramsSentFor == c.id { lock.unlock(); return }
-        paramsSentFor = c.id
-        lock.unlock()
+        let first: Bool = lock.withLock {
+            if paramsSentFor == c.id { return false }
+            paramsSentFor = c.id
+            return true
+        }
+        if !first { return }
         guard Build.apiId != 0, !Build.apiHash.isEmpty else {
             setAuth(.problem("Telegram API ID/Hash বসানো নেই। ios/Config/Secrets.xcconfig দেখুন।"))
             return
