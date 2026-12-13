@@ -1,0 +1,59 @@
+# Xcode project, generated with XcodeGen:  brew install xcodegen && xcodegen generate
+name: GallerySync
+options:
+  bundleIdPrefix: app.gallerysync
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  # TDLib (Telegram's own client library) as a prebuilt framework.
+  TDLibFramework:
+    url: https://github.com/Swiftgram/TDLibFramework
+    branch: main
+targets:
+  GallerySync:
+    type: application
+    platform: iOS
+    sources:
+      - path: GallerySync
+    configFiles:
+      Debug: Config/App.xcconfig
+      Release: Config/App.xcconfig
+    dependencies:
+      - package: TDLibFramework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        OTHER_LDFLAGS: ["$(inherited)", "-lc++", "-lz"]
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: $(APP_TEAM_ID)
+    info:
+      path: GallerySync/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Sync
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSPhotoLibraryUsageDescription: আপনার ছবি আর ভিডিও আপনার নিজের Telegram-এ ব্যাকআপ রাখতে অ্যাপের Photos পড়ার অনুমতি লাগবে।
+        NSPhotoLibraryAddUsageDescription: Telegram থেকে ছবি ফোনে ফিরিয়ে আনতে অনুমতি লাগবে।
+        UIBackgroundModes: [fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers:
+          - app.gallerysync.ios.refresh
+          - app.gallerysync.ios.processing
+          - app.gallerysync.ios.upload.*
+        LSApplicationQueriesSchemes: [tg]
+        ITSAppUsesNonExemptEncryption: false
+        TGApiId: $(TG_API_ID)
+        TGApiHash: $(TG_API_HASH)

@@ -1,0 +1,44 @@
+name: iOS build
+
+# Checks that the iPhone app compiles, and leaves an unsigned .ipa as a download.
+# (An unsigned .ipa must be signed before an iPhone will install it: see ios/README.md.)
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Telegram keys (from repository secrets, if set)
+        working-directory: ios
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          printf 'TG_API_ID = %s\nTG_API_HASH = %s\n' "${TG_API_ID:-0}" "${TG_API_HASH:-}" > Config/Secrets.xcconfig
+      - name: Generate project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build
+        working-directory: ios
+        run: |
+          xcodebuild -project GallerySync.xcodeproj -scheme GallerySync -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned .ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/GallerySync.app Payload/
+          zip -qr GallerySync-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GallerySync-unsigned-ipa
+          path: ios/GallerySync-unsigned.ipa

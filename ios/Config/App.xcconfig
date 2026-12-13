@@ -1,0 +1,7 @@
+// Shared build settings. Put your own values in Secrets.xcconfig (not committed).
+APP_BUNDLE_ID = app.gallerysync.ios
+APP_TEAM_ID =
+TG_API_ID = 0
+TG_API_HASH =
+
+#include? "Secrets.xcconfig"

@@ -2,6 +2,7 @@ package app.gallerysync
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.media.ThumbnailUtils
 import android.os.Build
 import android.provider.MediaStore
@@ -189,22 +190,22 @@ class SyncEngine(private val ctx: Context) {
 
     private suspend fun sendGroup(folder: Folder, parts: List<Part>, onNotify: (String, String, Float) -> Unit) {
         val label = if (parts.size == 1) parts[0].item.name else "${parts.size}টি ফাইল একসাথে"
-        val total = parts.sumOf { it.item.size }.coerceAtLeast(1)
-        val uploaded = HashMap<String, Long>()
-        val paths = parts.map { it.item.path }.toSet()
-        Tg.onUpload = { path, n ->
-            if (path in paths) {
-                synchronized(uploaded) { uploaded[path] = n }
-                val sum = synchronized(uploaded) { uploaded.values.sum() }
-                report(folder.name, label, (sum.toFloat() / total).coerceIn(0f, 1f), onNotify)
-            }
-        }
         report(folder.name, label, 0f, onNotify)
 
         val thumbs = ArrayList<File>()
         try {
             var topic = folder.topicId?.toInt() ?: createTopic(folder)
-            val contents = parts.map { content(it, thumbs) }
+            // Progress follows the files actually sent (a shrunk photo is a different, smaller file).
+            val sizes = HashMap<String, Long>()
+            val contents = parts.map { content(it, thumbs, sizes) }
+            val total = sizes.values.sum().coerceAtLeast(1)
+            val uploaded = HashMap<String, Long>()
+            Tg.onUpload = { path, n ->
+                if (path in sizes) {
+                    val sum = synchronized(uploaded) { uploaded[path] = n; uploaded.values.sum() }
+                    report(folder.name, label, (sum.toFloat() / total).coerceIn(0f, 1f), onNotify)
+                }
+            }
             var results: List<Sent>? = null
             for (attempt in 0..2) {
                 try {
@@ -287,15 +288,24 @@ class SyncEngine(private val ctx: Context) {
         }
     }
 
-    private fun content(p: Part, thumbs: MutableList<File>): InputMessageContent {
+    private fun content(p: Part, thumbs: MutableList<File>, sent: MutableMap<String, Long>? = null): InputMessageContent {
         val item = p.item
+        sent?.put(item.path, item.size)
         val file = InputFileLocal(item.path)
         val caption = caption(item)
         return when (p.kind) {
-            Kind.PHOTO -> InputMessagePhoto(
-                photo = InputPhoto(file, null, null, IntArray(0), item.width, item.height),
-                caption = caption, showCaptionAboveMedia = false, selfDestructType = null, hasSpoiler = false,
-            )
+            Kind.PHOTO -> {
+                val small = shrinkPhoto(item)?.also {
+                    thumbs += it.first
+                    sent?.remove(item.path)
+                    sent?.put(it.first.absolutePath, it.first.length())
+                }
+                InputMessagePhoto(
+                    photo = if (small != null) InputPhoto(InputFileLocal(small.first.absolutePath), null, null, IntArray(0), small.second, small.third)
+                    else InputPhoto(file, null, null, IntArray(0), item.width, item.height),
+                    caption = caption, showCaptionAboveMedia = false, selfDestructType = null, hasSpoiler = false,
+                )
+            }
             Kind.VIDEO -> {
                 val thumb = videoThumb(item)?.also { thumbs += it.first }
                 InputMessageVideo(
@@ -317,6 +327,35 @@ class SyncEngine(private val ctx: Context) {
                 document = InputDocument(file, null, true),
                 caption = caption,
             )
+        }
+    }
+
+    /**
+     * Telegram stores a "photo" at most 2560 px on its long side and recompresses it anyway, so sending
+     * the full camera file (often 4–12 MB) only made uploads several times slower. Shrink it here first,
+     * like Telegram's own apps do. Original-quality mode sends files untouched and never comes here.
+     * Returns null to send the file as it is.
+     */
+    private fun shrinkPhoto(item: MediaItem): Triple<File, Int, Int>? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        if (item.mime.lowercase(Locale.ROOT) !in SHRINKABLE) return null
+        if (item.size <= SMALL_PHOTO && maxOf(item.width, item.height) in 1..MAX_SIDE) return null
+        return try {
+            val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(item.path))) { d, info, _ ->
+                val w = info.size.width
+                val h = info.size.height
+                val scale = MAX_SIDE.toFloat() / maxOf(w, h)
+                if (scale < 1f) d.setTargetSize((w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1))
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            } // ImageDecoder already applies the EXIF rotation
+            val dir = File(ctx.cacheDir, "thumbs").apply { mkdirs() }
+            val f = File(dir, "p${item.mediaId}.jpg")
+            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            val out = Triple(f, bmp.width, bmp.height)
+            bmp.recycle()
+            if (f.length() >= item.size) { f.delete(); null } else out
+        } catch (e: Throwable) { // unreadable or out of memory: send the original instead
+            null
         }
     }
 
@@ -369,6 +408,9 @@ class SyncEngine(private val ctx: Context) {
         val lock = Mutex()
         private const val MAX_PHOTO = 10L * 1024 * 1024
         private const val ALBUM_BYTES = 200L * 1024 * 1024
+        private const val MAX_SIDE = 2560
+        private const val SMALL_PHOTO = 1_500_000L
+        private val SHRINKABLE = setOf("image/jpeg", "image/jpg", "image/heic", "image/heif", "image/webp", "image/png")
         private val dateFmt = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.ENGLISH)
         private val TOPIC_COLORS = intArrayOf(0x6FB9F0, 0xFFD67E, 0xCB86DB, 0x8EEE98, 0xFF93B2, 0xFB6F5F)
     }

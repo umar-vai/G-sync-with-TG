@@ -20,3 +20,12 @@ keystore/
 
 # Release output
 dist/
+
+# iOS
+ios/Config/Secrets.xcconfig
+ios/GallerySync.xcodeproj/
+ios/build/
+ios/GallerySync/Info.plist
+*.ipa
+xcuserdata/
+DerivedData/

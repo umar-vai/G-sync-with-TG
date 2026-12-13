@@ -6,7 +6,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
@@ -34,10 +38,16 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (prefs.setupDone) DeviceInfo.snapshot(applicationContext)
         if (!prefs.isConfigured || prefs.paused) return Result.success()
 
+        // No network constraint on this worker (see Scheduler.constraints), so check here.
+        if (!isOnline(applicationContext)) return Result.retry()
+
         // Show the progress notification. Android may refuse this from the background;
         // the upload still runs, it just may be cut short and resumed later.
         runCatching { setForeground(foregroundInfo("ব্যাকআপ শুরু হচ্ছে…", "", 0f)) }
 
+        // With the screen off the CPU sleeps and Wi-Fi drops into power saving, which made
+        // uploads crawl or stall. Keep both awake while this run is uploading.
+        val awake = KeepAwake.acquire(applicationContext)
         return try {
             when (val out = SyncEngine(applicationContext).run { title, text, p ->
                 runCatching { notificationManager().notify(NOTIF_PROGRESS, buildProgress(title, text, p)) }
@@ -50,6 +60,8 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             }
         } catch (e: IOException) {
             Result.retry() // no internet / connection dropped
+        } finally {
+            awake.release()
         }
     }
 
@@ -100,6 +112,44 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
     }
 }
 
+fun isOnline(ctx: Context): Boolean {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}
+
+/** A CPU wake lock plus a Wi-Fi lock, held while uploading. */
+class KeepAwake private constructor(
+    private val wake: PowerManager.WakeLock?,
+    private val wifi: WifiManager.WifiLock?,
+) {
+    fun release() {
+        runCatching { if (wake?.isHeld == true) wake.release() }
+        runCatching { if (wifi?.isHeld == true) wifi.release() }
+    }
+
+    companion object {
+        fun acquire(ctx: Context): KeepAwake {
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wake = runCatching {
+                pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GallerySync:upload").apply {
+                    setReferenceCounted(false)
+                    acquire(6 * 60 * 60 * 1000L) // safety net: never held longer than 6 hours
+                }
+            }.getOrNull()
+            val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            val wifi = runCatching {
+                @Suppress("DEPRECATION")
+                wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "GallerySync:upload").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }.getOrNull()
+            return KeepAwake(wake, wifi)
+        }
+    }
+}
+
 /** Fires as soon as a photo or video is added anywhere on the phone. */
 class MediaTriggerWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
@@ -117,8 +167,12 @@ object Scheduler {
     private const val PERIODIC = "periodic"
     private const val TRIGGER = "media-trigger"
 
+    // Deliberately not CONNECTED: WorkManager stops a running worker the moment its constraint is lost,
+    // and a Wi-Fi blip (common with the screen off) then threw away the half-uploaded files, so big
+    // uploads started over again and again. Without it, TDLib just waits for the network to come back.
+    // SyncWorker checks for internet itself before starting.
     private fun constraints(prefs: Prefs) = Constraints.Builder()
-        .setRequiredNetworkType(if (prefs.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiredNetworkType(if (prefs.wifiOnly) NetworkType.UNMETERED else NetworkType.NOT_REQUIRED)
         .setRequiresCharging(prefs.chargingOnly)
         .build()
 
