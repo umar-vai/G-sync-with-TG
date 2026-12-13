@@ -107,7 +107,8 @@ import java.util.Locale
 
 /** A row of the grid: a day header or a photo. */
 private sealed interface Cell {
-    data class Header(val day: Long, val label: String) : Cell
+    /** [key] is unique even when the same day shows up twice (photos are in upload order, not date order). */
+    data class Header(val key: String, val label: String) : Cell
     data class Photo(val index: Int, val item: CloudItem) : Cell
 }
 
@@ -121,10 +122,13 @@ fun GalleryScreen(vm: GalleryViewModel) {
         derivedStateOf {
             val out = ArrayList<Cell>(vm.items.size + 32)
             var lastDay = Long.MIN_VALUE
+            val seen = HashMap<Long, Int>()
             vm.items.forEachIndexed { i, it ->
                 val day = dayStart(it.takenAt)
                 if (day != lastDay) {
-                    out += Cell.Header(day, dayLabel(day))
+                    // A LazyGrid key may be used only once, or the app crashes.
+                    val n = seen.merge(day, 1, Int::plus)!!
+                    out += Cell.Header("d$day#$n", dayLabel(day))
                     lastDay = day
                 }
                 out += Cell.Photo(i, it)
@@ -152,7 +156,7 @@ fun GalleryScreen(vm: GalleryViewModel) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "top") { Header(vm) }
             cells.forEach { cell ->
                 when (cell) {
-                    is Cell.Header -> item(span = { GridItemSpan(maxLineSpan) }, key = "d${cell.day}", contentType = "h") {
+                    is Cell.Header -> item(span = { GridItemSpan(maxLineSpan) }, key = cell.key, contentType = "h") {
                         Text(
                             cell.label,
                             style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,

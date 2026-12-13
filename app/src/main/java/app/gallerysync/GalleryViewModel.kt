@@ -83,7 +83,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 Tg.chatExists(chatId)
                 val (page, from) = withContext(Dispatchers.IO) { CloudGallery.page(chatId, topic, next) }
                 val known = items.mapTo(HashSet()) { it.messageId }
-                items.addAll(page.filter { it.messageId !in known })
+                items.addAll(page.filter { known.add(it.messageId) })
                 if (from == null) reachedEnd = true else next = from
             } catch (e: TgError) {
                 error = "Telegram থেকে আনা যায়নি: ${e.message}"
