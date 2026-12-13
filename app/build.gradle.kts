@@ -24,8 +24,8 @@ android {
         applicationId = "app.gallerysync"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.3"
+        versionCode = 6
+        versionName = "2.4"
         ndk { abiFilters += abis }
         buildConfigField("int", "TG_API_ID", (secrets.getProperty("TG_API_ID") ?: "0"))
         // false for the Play Store build: Play doesn't allow apps to update themselves.
