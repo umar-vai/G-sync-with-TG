@@ -1,0 +1,19 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+app/build/
+*.apk
+*.aab
+captures/
+.idea/
+*.iml
+
+# Machine-specific
+local.properties
+
+# Secrets: never commit (public repo)
+secrets.properties
+keystore/
+*.jks
+*.keystore
