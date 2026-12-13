@@ -24,7 +24,7 @@ apk="dist/GallerySync.apk"   # same name every release: the app downloads it by 
 cp app/build/outputs/apk/release/app-release.apk "$apk"
 size=$(wc -c < "$apk" | tr -d ' ')
 # The app reads this file to learn about the new version (no GitHub API rate limit).
-python -c 'import json,sys; v,c,s,n=sys.argv[1:]; print(json.dumps({"version":v,"versionCode":int(c),"size":int(s),"notes":n,"apk":"https://github.com/umar-vai/G-sync-with-TG/releases/download/v%s/GallerySync.apk"%v},ensure_ascii=False))' \
+PYTHONIOENCODING=utf-8 python -c 'import json,sys; v,c,s,n=sys.argv[1:]; print(json.dumps({"version":v,"versionCode":int(c),"size":int(s),"notes":n,"apk":"https://github.com/umar-vai/G-sync-with-TG/releases/download/v%s/GallerySync.apk"%v},ensure_ascii=False))' \
   "$version" "$code" "$size" "$notes" > dist/version.json
 
 git tag -a "v$version" -m "Gallery Sync $version"

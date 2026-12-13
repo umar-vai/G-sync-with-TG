@@ -4,7 +4,7 @@
 
 ## ডাউনলোড
 
-সর্বশেষ APK পাবেন **[Releases](https://github.com/umar-vai/G-sync-with-TG/releases/latest)** পেজে। ফোনে নামিয়ে ইনস্টল করুন। অ্যাপটা পরে নিজে থেকেই নতুন ভার্সন খুঁজে নেয়, তাই বারবার GitHub থেকে নামাতে হয় না (নিচে দেখুন)।
+সরাসরি ডাউনলোড: **[GallerySync.apk](https://github.com/umar-vai/G-sync-with-TG/releases/latest/download/GallerySync.apk)** (সব ভার্সন আর কী নতুন তা পাবেন [Releases](https://github.com/umar-vai/G-sync-with-TG/releases) পেজে)। ফোনে নামিয়ে ইনস্টল করুন। অ্যাপটা পরে নিজে থেকেই নতুন ভার্সন খুঁজে নেয়, তাই বারবার GitHub থেকে নামাতে হয় না (নিচে দেখুন)।
 
 ## যা যা করে
 
