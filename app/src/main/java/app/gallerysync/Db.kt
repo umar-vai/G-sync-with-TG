@@ -264,6 +264,18 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "gallery.db",
         changed()
     }
 
+    /** Folders that have a Telegram topic, biggest first: (name, topic id). */
+    fun albums(): List<Pair<String, Long>> =
+        readableDatabase.rawQuery(
+            """SELECT f.name, f.topic_id FROM folders f LEFT JOIN media m ON m.bucket_id=f.bucket_id
+               WHERE f.topic_id IS NOT NULL GROUP BY f.bucket_id
+               ORDER BY SUM(m.status=${Status.DONE}) DESC""", null
+        ).use { c ->
+            val list = ArrayList<Pair<String, Long>>()
+            while (c.moveToNext()) list += c.getString(0) to c.getLong(1)
+            list
+        }
+
     fun clearAllTopics() {
         writableDatabase.execSQL("UPDATE folders SET topic_id=NULL")
         changed()

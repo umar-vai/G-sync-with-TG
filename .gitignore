@@ -17,3 +17,6 @@ secrets.properties
 keystore/
 *.jks
 *.keystore
+
+# Release output
+dist/

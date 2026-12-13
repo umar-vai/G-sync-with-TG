@@ -1,0 +1,23 @@
+name: Build check
+
+# Makes sure every push still compiles. Releases are built and signed on the
+# maintainer's computer (scripts/release.sh), because the signing key is not on GitHub.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug

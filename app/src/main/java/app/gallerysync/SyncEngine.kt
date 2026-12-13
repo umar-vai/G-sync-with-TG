@@ -103,6 +103,7 @@ class SyncEngine(private val ctx: Context) {
             }
             prefs.lastSyncAt = System.currentTimeMillis()
             prefs.lastError = ""
+            CloudGallery.trimCache() // keep Telegram's own file cache from growing
             return Outcome.Done
         } catch (e: FatalSyncError) {
             prefs.lastError = e.message ?: "সমস্যা হয়েছে"

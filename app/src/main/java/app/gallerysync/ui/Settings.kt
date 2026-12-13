@@ -1,5 +1,12 @@
 package app.gallerysync.ui
 
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.gallerysync.canInstallUpdates
+import kotlinx.coroutines.launch
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -75,6 +82,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
     val battery = remember(tick) { vm.isIgnoringBattery() }
     var confirmLogout by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val update by app.gallerysync.Updater.state.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()
@@ -145,6 +154,54 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 ) {
                     runCatching {
                         ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            SectionLabel("জায়গা")
+            Group {
+                ActionItem(
+                    Icons.Rounded.CleaningServices, "গ্যালারির ক্যাশ খালি করুন",
+                    "গ্যালারিতে দেখা ছবির কপি মুছবে। Telegram-এ রাখা ছবি থাকবে"
+                ) {
+                    scope.launch {
+                        app.gallerysync.CloudGallery.trimCache(0)
+                        android.widget.Toast.makeText(ctx, "ক্যাশ খালি করা হলো", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+
+            if (app.gallerysync.Updater.enabled) {
+                Spacer(Modifier.height(20.dp))
+                SectionLabel("আপডেট")
+                Group {
+                    val (title, sub) = when (val u = update) {
+                        app.gallerysync.Updater.State.Checking -> "খোঁজা হচ্ছে…" to "GitHub-এ নতুন ভার্সন দেখা হচ্ছে"
+                        app.gallerysync.Updater.State.UpToDate -> "সর্বশেষ ভার্সন আছে ✓" to "ভার্সন ${app.gallerysync.BuildConfig.VERSION_NAME}"
+                        is app.gallerysync.Updater.State.Available -> "নতুন ভার্সন ${u.release.version}" to "চাপ দিলে নামিয়ে ইনস্টল হবে"
+                        is app.gallerysync.Updater.State.Downloading -> "নামানো হচ্ছে ${(u.progress * 100).toInt()}%" to "ভার্সন ${u.release.version}"
+                        is app.gallerysync.Updater.State.Installing -> "ইনস্টল হচ্ছে…" to "Android জিজ্ঞেস করলে 'আপডেট' চাপুন"
+                        is app.gallerysync.Updater.State.Failed -> "আবার চেষ্টা করুন" to u.message
+                        else -> "আপডেট খুঁজুন" to "ভার্সন ${app.gallerysync.BuildConfig.VERSION_NAME} · নতুন এলে নিজে থেকেই আসবে"
+                    }
+                    val busy = update is app.gallerysync.Updater.State.Checking ||
+                        update is app.gallerysync.Updater.State.Downloading ||
+                        update is app.gallerysync.Updater.State.Installing
+                    ActionItem(Icons.Rounded.SystemUpdate, title, sub, enabled = !busy) {
+                        if (!ctx.canInstallUpdates()) {
+                            // Android needs a one-time OK before an app can install its own updates.
+                            runCatching {
+                                ctx.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${ctx.packageName}")))
+                            }
+                        } else scope.launch { app.gallerysync.Updater.checkAndInstall(ctx, userAsked = true) }
+                    }
+                    if (!ctx.canInstallUpdates()) {
+                        Text(
+                            "নিজে থেকে আপডেটের জন্য একবার 'এই উৎস থেকে অনুমতি দিন' চালু করতে হবে",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp)
+                        )
                     }
                 }
             }

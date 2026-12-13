@@ -20,12 +20,18 @@ class App : Application(), ImageLoaderFactory {
                 }
             )
             nm.createNotificationChannel(
+                NotificationChannel(Updater.CHANNEL, "আপডেট", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "অ্যাপের নতুন ভার্সন এলে জানানো হবে"
+                }
+            )
+            nm.createNotificationChannel(
                 NotificationChannel(CHANNEL_ALERT, "সতর্কবার্তা", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "ব্যাকআপ থেমে গেলে জানানো হবে"
                 }
             )
         }
         Tg.init(this)
+        Updater.schedule(this)
         // Keep the background watchers alive after app updates/restarts.
         if (Prefs(this).setupDone) Scheduler.ensureBackground(this)
     }
