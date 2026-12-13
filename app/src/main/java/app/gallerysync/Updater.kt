@@ -75,8 +75,10 @@ object Updater {
     suspend fun check(): Release? = withContext(Dispatchers.IO) {
         _state.value = State.Checking
         try {
-            val conn = URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpURLConnection
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            // version.json is a file attached to every release. Reading it through the download link
+            // (not the GitHub API) avoids the API's 60-requests-per-hour limit, which phones sharing a
+            // mobile operator's IP address would hit quickly.
+            val conn = URL("https://github.com/$REPO/releases/latest/download/version.json").openConnection() as HttpURLConnection
             conn.setRequestProperty("User-Agent", "GallerySync-Android")
             conn.connectTimeout = 15_000
             conn.readTimeout = 15_000
@@ -86,20 +88,15 @@ object Updater {
             }
             if (conn.responseCode != 200) throw IllegalStateException("GitHub ${conn.responseCode}")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val tag = json.getString("tag_name").removePrefix("v")
-            val assets = json.getJSONArray("assets")
-            var apk: JSONObject? = null
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                if (a.getString("name").endsWith(".apk", ignoreCase = true)) { apk = a; break }
-            }
-            if (apk == null || !isNewer(tag, BuildConfig.VERSION_NAME)) {
+            val version = json.getString("version").removePrefix("v")
+            if (!isNewer(version, BuildConfig.VERSION_NAME) && json.optInt("versionCode") <= BuildConfig.VERSION_CODE) {
                 _state.value = State.UpToDate
                 return@withContext null
             }
             val r = Release(
-                tag, json.optString("body"), apk.getString("browser_download_url"),
-                apk.optLong("size"), json.optString("html_url"),
+                version, json.optString("notes"),
+                json.optString("apk").ifBlank { "https://github.com/$REPO/releases/download/v$version/GallerySync.apk" },
+                json.optLong("size"), "https://github.com/$REPO/releases/tag/v$version",
             )
             _state.value = State.Available(r)
             r

@@ -21,7 +21,7 @@
    ```bash
    JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" scripts/release.sh "এই ভার্সনে কী নতুন"
    ```
-   স্ক্রিপ্টটা বিল্ড করে, `v2.4` ট্যাগ দেয়, আর APK সহ GitHub Release বানায়।
+   স্ক্রিপ্টটা বিল্ড করে, `v2.4` ট্যাগ দেয়, আর GitHub Release বানায়। Release-এ থাকে `GallerySync.apk` আর `version.json`। অ্যাপ `version.json` পড়ে বোঝে নতুন ভার্সন আছে কিনা। এটা GitHub API দিয়ে না পড়ে সরাসরি ডাউনলোড লিংক দিয়ে পড়া হয়, তাই API-র ঘণ্টায় ৬০ বারের সীমায় আটকায় না। এই দুটো ফাইলের নাম বদলাবেন না।
 4. ইনস্টল করা অ্যাপগুলো ১২ ঘণ্টার মধ্যে (Wi-Fi-তে) আপডেট পেয়ে যাবে।
 
 ## Play Store বিল্ড
